@@ -292,7 +292,7 @@ func makeConfigMap(name string, kubeObjective pyrrav1alpha1.ServiceLevelObjectiv
 		ExternalURL:                externalURL,
 	}
 
-	increases, err := objective.IncreaseRules(opts)
+	sli, increases, err := objective.SplitIncreaseRules(opts)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get increase rules: %w", err)
 	}
@@ -303,6 +303,12 @@ func makeConfigMap(name string, kubeObjective pyrrav1alpha1.ServiceLevelObjectiv
 
 	rule := monitoringv1.PrometheusRuleSpec{
 		Groups: []monitoringv1.RuleGroup{increases, burnrates},
+	}
+
+	// Without performance mode the short rules are the SLI rules, they run in their own 30s group.
+	if len(sli.Rules) > 0 {
+		sli.Name = objective.Labels.Get(model.MetricNameLabel) + "-sli"
+		rule.Groups = append([]monitoringv1.RuleGroup{sli}, rule.Groups...)
 	}
 
 	if genericRules {
@@ -457,7 +463,7 @@ func makePrometheusRule(kubeObjective pyrrav1alpha1.ServiceLevelObjective, gener
 		ExternalURL:                externalURL,
 	}
 
-	increases, err := objective.IncreaseRules(opts)
+	sli, increases, err := objective.SplitIncreaseRules(opts)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get increase rules: %w", err)
 	}
@@ -468,6 +474,12 @@ func makePrometheusRule(kubeObjective pyrrav1alpha1.ServiceLevelObjective, gener
 
 	rule := monitoringv1.PrometheusRuleSpec{
 		Groups: []monitoringv1.RuleGroup{increases, burnrates},
+	}
+
+	// Without performance mode the short rules are the SLI rules, they run in their own 30s group.
+	if len(sli.Rules) > 0 {
+		sli.Name = objective.Labels.Get(model.MetricNameLabel) + "-sli"
+		rule.Groups = append([]monitoringv1.RuleGroup{sli}, rule.Groups...)
 	}
 
 	if genericRules {

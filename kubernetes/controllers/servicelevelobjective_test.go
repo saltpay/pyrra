@@ -85,13 +85,29 @@ func Test_makePrometheusRule(t *testing.T) {
 				Spec: monitoringv1.PrometheusRuleSpec{
 					Groups: []monitoringv1.RuleGroup{
 						{
+							Name:                    "http-sli",
+							PartialResponseStrategy: "warn",
+							Interval:                monitoringDuration("30s"),
+							Rules: []monitoringv1.Rule{
+								{
+									Record: "pyrra_sli:http_requests_total",
+									Expr:   intstr.FromString(`sum by (instance, status) (http_requests_total{job="app"})`),
+									Labels: map[string]string{
+										"job":  "app",
+										"slo":  "http",
+										"team": "foo",
+									},
+								},
+							},
+						},
+						{
 							Name:                    "http-increase",
 							PartialResponseStrategy: "warn",
 							Interval:                monitoringDuration("2m30s"),
 							Rules: []monitoringv1.Rule{
 								{
 									Record: "http_requests:increase4w",
-									Expr:   intstr.FromString(`sum by (status) (increase(http_requests_total{job="app"}[4w]))`),
+									Expr:   intstr.FromString(`sum by (status) (increase(pyrra_sli:http_requests_total{slo="http"}[4w]))`),
 									Labels: map[string]string{
 										"job":  "app",
 										"slo":  "http",
@@ -413,11 +429,21 @@ func Test_mergeLabels(t *testing.T) {
 
 func Test_makeConfigMap(t *testing.T) {
 	rules := `groups:
+- interval: 30s
+  name: http-sli
+  partial_response_strategy: warn
+  rules:
+  - expr: sum by (instance, status) (http_requests_total{job="app"})
+    labels:
+      job: app
+      slo: http
+      team: foo
+    record: pyrra_sli:http_requests_total
 - interval: 2m30s
   name: http-increase
   partial_response_strategy: warn
   rules:
-  - expr: sum by (status) (increase(http_requests_total{job="app"}[4w]))
+  - expr: sum by (status) (increase(pyrra_sli:http_requests_total{slo="http"}[4w]))
     labels:
       job: app
       slo: http
