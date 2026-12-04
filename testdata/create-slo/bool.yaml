@@ -31,15 +31,28 @@ slo:
           - instance
 rules:
   groups:
+  - interval: 30s
+    name: probe-success-sli
+    rules:
+    - expr: count by (__name__, instance, job) (up{job="prometheus-k8s"})
+      labels:
+        slo: probe-success
+        team: platform
+      record: pyrra_sli:up:count
+    - expr: sum by (__name__, instance, job) (up{job="prometheus-k8s"})
+      labels:
+        slo: probe-success
+        team: platform
+      record: pyrra_sli:up:sum
   - interval: 1m
     name: probe-success-increase
     rules:
-    - expr: sum by (__name__, instance, job) (count_over_time(up{job="prometheus-k8s"}[1w]))
+    - expr: sum by (__name__, instance, job) (sum_over_time(pyrra_sli:up:count{slo="probe-success"}[1w]))
       labels:
         slo: probe-success
         team: platform
       record: up:count1w
-    - expr: sum by (__name__, instance, job) (sum_over_time(up{job="prometheus-k8s"}[1w]))
+    - expr: sum by (__name__, instance, job) (sum_over_time(pyrra_sli:up:sum{slo="probe-success"}[1w]))
       labels:
         slo: probe-success
         team: platform

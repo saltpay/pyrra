@@ -18,7 +18,8 @@ func TestIncreaseRules_Prometheus3Migration(t *testing.T) {
 		// Find the rule with le label
 		var foundRule bool
 		for _, rule := range ruleGroup.Rules {
-			if rule.Labels["le"] == "1" {
+			// The SLI rule is the one reading the raw buckets
+			if rule.Record == "pyrra_sli:http_request_duration_seconds_bucket" {
 				foundRule = true
 				// The expression should contain le="1" (not regex)
 				require.Contains(t, rule.Expr.String(), `le="1"`)
@@ -37,7 +38,8 @@ func TestIncreaseRules_Prometheus3Migration(t *testing.T) {
 		// Find the rule with le label
 		var foundRule bool
 		for _, rule := range ruleGroup.Rules {
-			if rule.Labels["le"] == "1" {
+			// The SLI rule is the one reading the raw buckets
+			if rule.Record == "pyrra_sli:http_request_duration_seconds_bucket" {
 				foundRule = true
 				// The expression should contain le=~ with regex (backslashes are escaped in String())
 				exprStr := rule.Expr.String()

@@ -1410,8 +1410,12 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-http-errors-increase",
 			Interval: monitoringDuration("2m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:http_requests_total",
+				Expr:   intstr.FromString(`sum by (code, instance) (http_requests_total{job="thanos-receive-default"})`),
+				Labels: map[string]string{"job": "thanos-receive-default", "slo": "monitoring-http-errors"},
+			}, {
 				Record: "http_requests:increase4w",
-				Expr:   intstr.FromString(`sum by (code) (increase(http_requests_total{job="thanos-receive-default"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (code) (increase(pyrra_sli:http_requests_total{slo="monitoring-http-errors"}[4w]))`),
 				Labels: map[string]string{"job": "thanos-receive-default", "slo": "monitoring-http-errors"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1427,8 +1431,12 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-http-errors-increase",
 			Interval: monitoringDuration("2m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:http_requests_total",
+				Expr:   intstr.FromString(`sum by (code, handler, instance, job) (http_requests_total{job="thanos-receive-default"})`),
+				Labels: map[string]string{"slo": "monitoring-http-errors"},
+			}, {
 				Record: "http_requests:increase4w",
-				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(http_requests_total{job="thanos-receive-default"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(pyrra_sli:http_requests_total{slo="monitoring-http-errors"}[4w]))`),
 				Labels: map[string]string{"slo": "monitoring-http-errors"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1465,8 +1473,12 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-http-errors-increase",
 			Interval: monitoringDuration("2m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:http_requests_total",
+				Expr:   intstr.FromString(`sum by (code, handler, instance, job) (http_requests_total{handler=~"/api.*",job="thanos-receive-default"})`),
+				Labels: map[string]string{"slo": "monitoring-http-errors"},
+			}, {
 				Record: "http_requests:increase4w",
-				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(http_requests_total{handler=~"/api.*",job="thanos-receive-default"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(pyrra_sli:http_requests_total{slo="monitoring-http-errors"}[4w]))`),
 				Labels: map[string]string{"slo": "monitoring-http-errors"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1482,8 +1494,12 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-grpc-errors-increase",
 			Interval: monitoringDuration("2m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:grpc_server_handled_total",
+				Expr:   intstr.FromString(`sum by (grpc_code, instance) (grpc_server_handled_total{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api"})`),
+				Labels: map[string]string{"grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore", "job": "api", "slo": "monitoring-grpc-errors"},
+			}, {
 				Record: "grpc_server_handled:increase4w",
-				Expr:   intstr.FromString(`sum by (grpc_code) (increase(grpc_server_handled_total{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (grpc_code) (increase(pyrra_sli:grpc_server_handled_total{slo="monitoring-grpc-errors"}[4w]))`),
 				Labels: map[string]string{"grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore", "job": "api", "slo": "monitoring-grpc-errors"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1499,8 +1515,12 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-grpc-errors-increase",
 			Interval: monitoringDuration("2m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:grpc_server_handled_total",
+				Expr:   intstr.FromString(`sum by (grpc_code, handler, instance, job) (grpc_server_handled_total{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api"})`),
+				Labels: map[string]string{"grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore", "slo": "monitoring-grpc-errors"},
+			}, {
 				Record: "grpc_server_handled:increase4w",
-				Expr:   intstr.FromString(`sum by (grpc_code, handler, job) (increase(grpc_server_handled_total{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (grpc_code, handler, job) (increase(pyrra_sli:grpc_server_handled_total{slo="monitoring-grpc-errors"}[4w]))`),
 				Labels: map[string]string{"grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore", "slo": "monitoring-grpc-errors"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1537,12 +1557,20 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-http-latency-increase",
 			Interval: monitoringDuration("2m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:http_request_duration_seconds_count",
+				Expr:   intstr.FromString(`sum by (code, instance) (http_request_duration_seconds_count{code=~"2..",job="metrics-service-thanos-receive-default"})`),
+				Labels: map[string]string{"job": "metrics-service-thanos-receive-default", "slo": "monitoring-http-latency"},
+			}, {
+				Record: "pyrra_sli:http_request_duration_seconds_bucket",
+				Expr:   intstr.FromString(`sum by (code, instance) (http_request_duration_seconds_bucket{code=~"2..",job="metrics-service-thanos-receive-default",le="1"})`),
+				Labels: map[string]string{"job": "metrics-service-thanos-receive-default", "slo": "monitoring-http-latency", "le": "1"},
+			}, {
 				Record: "http_request_duration_seconds:increase4w",
-				Expr:   intstr.FromString(`sum by (code) (increase(http_request_duration_seconds_count{code=~"2..",job="metrics-service-thanos-receive-default"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (code) (increase(pyrra_sli:http_request_duration_seconds_count{le="",slo="monitoring-http-latency"}[4w]))`),
 				Labels: map[string]string{"job": "metrics-service-thanos-receive-default", "slo": "monitoring-http-latency"},
 			}, {
 				Record: "http_request_duration_seconds:increase4w",
-				Expr:   intstr.FromString(`sum by (code) (increase(http_request_duration_seconds_bucket{code=~"2..",job="metrics-service-thanos-receive-default",le="1"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (code) (increase(pyrra_sli:http_request_duration_seconds_bucket{le="1",slo="monitoring-http-latency"}[4w]))`),
 				Labels: map[string]string{"job": "metrics-service-thanos-receive-default", "slo": "monitoring-http-latency", "le": "1"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1563,12 +1591,16 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-http-latency-increase",
 			Interval: monitoringDuration("2m30s"),
 			Rules: []monitoringv1.Rule{{
-				Record: "http_request_duration_seconds:increase4w",
-				Expr:   intstr.FromString(`histogram_count(sum(increase(http_request_duration_seconds{code=~"2..",job="metrics-service-thanos-receive-default"}[4w])))`),
+				Record: "pyrra_sli:http_request_duration_seconds",
+				Expr:   intstr.FromString(`sum by (instance) (http_request_duration_seconds{code=~"2..",job="metrics-service-thanos-receive-default"})`),
 				Labels: map[string]string{"job": "metrics-service-thanos-receive-default", "slo": "monitoring-http-latency"},
 			}, {
 				Record: "http_request_duration_seconds:increase4w",
-				Expr:   intstr.FromString(`histogram_fraction(0, 1, sum(increase(http_request_duration_seconds{code=~"2..",job="metrics-service-thanos-receive-default"}[4w]))) * histogram_count(sum(increase(http_request_duration_seconds{code=~"2..",job="metrics-service-thanos-receive-default"}[4w])))`),
+				Expr:   intstr.FromString(`histogram_count(sum(increase(pyrra_sli:http_request_duration_seconds{slo="monitoring-http-latency"}[4w])))`),
+				Labels: map[string]string{"job": "metrics-service-thanos-receive-default", "slo": "monitoring-http-latency"},
+			}, {
+				Record: "http_request_duration_seconds:increase4w",
+				Expr:   intstr.FromString(`histogram_fraction(0, 1, sum(increase(pyrra_sli:http_request_duration_seconds{slo="monitoring-http-latency"}[4w]))) * histogram_count(sum(increase(pyrra_sli:http_request_duration_seconds{slo="monitoring-http-latency"}[4w])))`),
 				Labels: map[string]string{"job": "metrics-service-thanos-receive-default", "slo": "monitoring-http-latency", "le": "1"},
 			}},
 		},
@@ -1579,12 +1611,20 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-http-latency-increase",
 			Interval: monitoringDuration("2m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:http_request_duration_seconds_count",
+				Expr:   intstr.FromString(`sum by (code, handler, instance, job) (http_request_duration_seconds_count{code=~"2..",job="metrics-service-thanos-receive-default"})`),
+				Labels: map[string]string{"slo": "monitoring-http-latency"},
+			}, {
+				Record: "pyrra_sli:http_request_duration_seconds_bucket",
+				Expr:   intstr.FromString(`sum by (code, handler, instance, job) (http_request_duration_seconds_bucket{code=~"2..",job="metrics-service-thanos-receive-default",le="1"})`),
+				Labels: map[string]string{"slo": "monitoring-http-latency", "le": "1"},
+			}, {
 				Record: "http_request_duration_seconds:increase4w",
-				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(http_request_duration_seconds_count{code=~"2..",job="metrics-service-thanos-receive-default"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(pyrra_sli:http_request_duration_seconds_count{le="",slo="monitoring-http-latency"}[4w]))`),
 				Labels: map[string]string{"slo": "monitoring-http-latency"},
 			}, {
 				Record: "http_request_duration_seconds:increase4w",
-				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(http_request_duration_seconds_bucket{code=~"2..",job="metrics-service-thanos-receive-default",le="1"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(pyrra_sli:http_request_duration_seconds_bucket{le="1",slo="monitoring-http-latency"}[4w]))`),
 				Labels: map[string]string{"slo": "monitoring-http-latency", "le": "1"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1605,12 +1645,20 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-http-latency-increase",
 			Interval: monitoringDuration("2m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:http_request_duration_seconds_count",
+				Expr:   intstr.FromString(`sum by (code, handler, instance, job) (http_request_duration_seconds_count{code=~"2..",handler=~"/api.*",job="metrics-service-thanos-receive-default"})`),
+				Labels: map[string]string{"slo": "monitoring-http-latency"},
+			}, {
+				Record: "pyrra_sli:http_request_duration_seconds_bucket",
+				Expr:   intstr.FromString(`sum by (code, handler, instance, job) (http_request_duration_seconds_bucket{code=~"2..",handler=~"/api.*",job="metrics-service-thanos-receive-default",le="1"})`),
+				Labels: map[string]string{"slo": "monitoring-http-latency", "le": "1"},
+			}, {
 				Record: "http_request_duration_seconds:increase4w",
-				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(http_request_duration_seconds_count{code=~"2..",handler=~"/api.*",job="metrics-service-thanos-receive-default"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(pyrra_sli:http_request_duration_seconds_count{le="",slo="monitoring-http-latency"}[4w]))`),
 				Labels: map[string]string{"slo": "monitoring-http-latency"},
 			}, {
 				Record: "http_request_duration_seconds:increase4w",
-				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(http_request_duration_seconds_bucket{code=~"2..",handler=~"/api.*",job="metrics-service-thanos-receive-default",le="1"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(pyrra_sli:http_request_duration_seconds_bucket{le="1",slo="monitoring-http-latency"}[4w]))`),
 				Labels: map[string]string{"slo": "monitoring-http-latency", "le": "1"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1665,12 +1713,20 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-grpc-latency-increase",
 			Interval: monitoringDuration("1m"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:grpc_server_handling_seconds_count",
+				Expr:   intstr.FromString(`sum by (instance) (grpc_server_handling_seconds_count{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api"})`),
+				Labels: map[string]string{"slo": "monitoring-grpc-latency", "job": "api", "grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore"},
+			}, {
+				Record: "pyrra_sli:grpc_server_handling_seconds_bucket",
+				Expr:   intstr.FromString(`sum by (instance) (grpc_server_handling_seconds_bucket{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api",le="0.6"})`),
+				Labels: map[string]string{"slo": "monitoring-grpc-latency", "job": "api", "grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore", "le": "0.6"},
+			}, {
 				Record: "grpc_server_handling_seconds:increase1w",
-				Expr:   intstr.FromString(`sum(increase(grpc_server_handling_seconds_count{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api"}[1w]))`),
+				Expr:   intstr.FromString(`sum(increase(pyrra_sli:grpc_server_handling_seconds_count{le="",slo="monitoring-grpc-latency"}[1w]))`),
 				Labels: map[string]string{"slo": "monitoring-grpc-latency", "job": "api", "grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore"},
 			}, {
 				Record: "grpc_server_handling_seconds:increase1w",
-				Expr:   intstr.FromString(`sum(increase(grpc_server_handling_seconds_bucket{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api",le="0.6"}[1w]))`),
+				Expr:   intstr.FromString(`sum(increase(pyrra_sli:grpc_server_handling_seconds_bucket{le="0.6",slo="monitoring-grpc-latency"}[1w]))`),
 				Labels: map[string]string{"slo": "monitoring-grpc-latency", "job": "api", "grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore", "le": "0.6"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1691,12 +1747,20 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-grpc-latency-increase",
 			Interval: monitoringDuration("1m"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:grpc_server_handling_seconds_count",
+				Expr:   intstr.FromString(`sum by (handler, instance, job) (grpc_server_handling_seconds_count{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api"})`),
+				Labels: map[string]string{"slo": "monitoring-grpc-latency", "grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore"},
+			}, {
+				Record: "pyrra_sli:grpc_server_handling_seconds_bucket",
+				Expr:   intstr.FromString(`sum by (handler, instance, job) (grpc_server_handling_seconds_bucket{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api",le="0.6"})`),
+				Labels: map[string]string{"slo": "monitoring-grpc-latency", "grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore", "le": "0.6"},
+			}, {
 				Record: "grpc_server_handling_seconds:increase1w",
-				Expr:   intstr.FromString(`sum by (handler, job) (increase(grpc_server_handling_seconds_count{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api"}[1w]))`),
+				Expr:   intstr.FromString(`sum by (handler, job) (increase(pyrra_sli:grpc_server_handling_seconds_count{le="",slo="monitoring-grpc-latency"}[1w]))`),
 				Labels: map[string]string{"slo": "monitoring-grpc-latency", "grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore"},
 			}, {
 				Record: "grpc_server_handling_seconds:increase1w",
-				Expr:   intstr.FromString(`sum by (handler, job) (increase(grpc_server_handling_seconds_bucket{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api",le="0.6"}[1w]))`),
+				Expr:   intstr.FromString(`sum by (handler, job) (increase(pyrra_sli:grpc_server_handling_seconds_bucket{le="0.6",slo="monitoring-grpc-latency"}[1w]))`),
 				Labels: map[string]string{"slo": "monitoring-grpc-latency", "grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore", "le": "0.6"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1717,8 +1781,16 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-prometheus-operator-errors-increase",
 			Interval: monitoringDuration("1m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:prometheus_operator_reconcile_operations_total",
+				Expr:   intstr.FromString(`sum by (instance) (prometheus_operator_reconcile_operations_total)`),
+				Labels: map[string]string{"slo": "monitoring-prometheus-operator-errors"},
+			}, {
+				Record: "pyrra_sli:prometheus_operator_reconcile_errors_total",
+				Expr:   intstr.FromString(`sum by (instance) (prometheus_operator_reconcile_errors_total)`),
+				Labels: map[string]string{"slo": "monitoring-prometheus-operator-errors"},
+			}, {
 				Record: "prometheus_operator_reconcile_operations:increase2w",
-				Expr:   intstr.FromString(`sum(increase(prometheus_operator_reconcile_operations_total[2w]))`),
+				Expr:   intstr.FromString(`sum(increase(pyrra_sli:prometheus_operator_reconcile_operations_total{slo="monitoring-prometheus-operator-errors"}[2w]))`),
 				Labels: map[string]string{"slo": "monitoring-prometheus-operator-errors"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1727,7 +1799,7 @@ func TestObjective_IncreaseRules(t *testing.T) {
 				Labels: map[string]string{"slo": "monitoring-prometheus-operator-errors", "severity": "critical"},
 			}, {
 				Record: "prometheus_operator_reconcile_errors:increase2w",
-				Expr:   intstr.FromString(`sum(increase(prometheus_operator_reconcile_errors_total[2w]))`),
+				Expr:   intstr.FromString(`sum(increase(pyrra_sli:prometheus_operator_reconcile_errors_total{slo="monitoring-prometheus-operator-errors"}[2w]))`),
 				Labels: map[string]string{"slo": "monitoring-prometheus-operator-errors"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1743,8 +1815,16 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "monitoring-prometheus-operator-errors-increase",
 			Interval: monitoringDuration("1m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:prometheus_operator_reconcile_operations_total",
+				Expr:   intstr.FromString(`sum by (instance, namespace) (prometheus_operator_reconcile_operations_total)`),
+				Labels: map[string]string{"slo": "monitoring-prometheus-operator-errors"},
+			}, {
+				Record: "pyrra_sli:prometheus_operator_reconcile_errors_total",
+				Expr:   intstr.FromString(`sum by (instance, namespace) (prometheus_operator_reconcile_errors_total)`),
+				Labels: map[string]string{"slo": "monitoring-prometheus-operator-errors"},
+			}, {
 				Record: "prometheus_operator_reconcile_operations:increase2w",
-				Expr:   intstr.FromString(`sum by (namespace) (increase(prometheus_operator_reconcile_operations_total[2w]))`),
+				Expr:   intstr.FromString(`sum by (namespace) (increase(pyrra_sli:prometheus_operator_reconcile_operations_total{slo="monitoring-prometheus-operator-errors"}[2w]))`),
 				Labels: map[string]string{"slo": "monitoring-prometheus-operator-errors"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1753,7 +1833,7 @@ func TestObjective_IncreaseRules(t *testing.T) {
 				Labels: map[string]string{"slo": "monitoring-prometheus-operator-errors", "severity": "critical"},
 			}, {
 				Record: "prometheus_operator_reconcile_errors:increase2w",
-				Expr:   intstr.FromString(`sum by (namespace) (increase(prometheus_operator_reconcile_errors_total[2w]))`),
+				Expr:   intstr.FromString(`sum by (namespace) (increase(pyrra_sli:prometheus_operator_reconcile_errors_total{slo="monitoring-prometheus-operator-errors"}[2w]))`),
 				Labels: map[string]string{"slo": "monitoring-prometheus-operator-errors"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1769,8 +1849,12 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "apiserver-write-response-errors-increase",
 			Interval: monitoringDuration("1m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:apiserver_request_total",
+				Expr:   intstr.FromString(`sum by (code, instance, verb) (apiserver_request_total{job="apiserver",verb=~"POST|PUT|PATCH|DELETE"})`),
+				Labels: map[string]string{"job": "apiserver", "slo": "apiserver-write-response-errors"},
+			}, {
 				Record: "apiserver_request:increase2w",
-				Expr:   intstr.FromString(`sum by (code, verb) (increase(apiserver_request_total{job="apiserver",verb=~"POST|PUT|PATCH|DELETE"}[2w]))`),
+				Expr:   intstr.FromString(`sum by (code, verb) (increase(pyrra_sli:apiserver_request_total{slo="apiserver-write-response-errors"}[2w]))`),
 				Labels: map[string]string{"job": "apiserver", "slo": "apiserver-write-response-errors"},
 			}, {
 				Alert:  "APIServerMetricAbsent",
@@ -1786,12 +1870,20 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "apiserver-read-resource-latency-increase",
 			Interval: monitoringDuration("1m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:apiserver_request_duration_seconds_count",
+				Expr:   intstr.FromString(`sum by (instance, resource, verb) (apiserver_request_duration_seconds_count{job="apiserver",resource=~"resource|",verb=~"LIST|GET"})`),
+				Labels: map[string]string{"job": "apiserver", "slo": "apiserver-read-resource-latency"},
+			}, {
+				Record: "pyrra_sli:apiserver_request_duration_seconds_bucket",
+				Expr:   intstr.FromString(`sum by (instance, resource, verb) (apiserver_request_duration_seconds_bucket{job="apiserver",le="0.1",resource=~"resource|",verb=~"LIST|GET"})`),
+				Labels: map[string]string{"job": "apiserver", "slo": "apiserver-read-resource-latency", "le": "0.1"},
+			}, {
 				Record: "apiserver_request_duration_seconds:increase2w",
-				Expr:   intstr.FromString(`sum by (resource, verb) (increase(apiserver_request_duration_seconds_count{job="apiserver",resource=~"resource|",verb=~"LIST|GET"}[2w]))`),
+				Expr:   intstr.FromString(`sum by (resource, verb) (increase(pyrra_sli:apiserver_request_duration_seconds_count{le="",slo="apiserver-read-resource-latency"}[2w]))`),
 				Labels: map[string]string{"job": "apiserver", "slo": "apiserver-read-resource-latency"},
 			}, {
 				Record: "apiserver_request_duration_seconds:increase2w",
-				Expr:   intstr.FromString(`sum by (resource, verb) (increase(apiserver_request_duration_seconds_bucket{job="apiserver",le="0.1",resource=~"resource|",verb=~"LIST|GET"}[2w]))`),
+				Expr:   intstr.FromString(`sum by (resource, verb) (increase(pyrra_sli:apiserver_request_duration_seconds_bucket{le="0.1",slo="apiserver-read-resource-latency"}[2w]))`),
 				Labels: map[string]string{"job": "apiserver", "slo": "apiserver-read-resource-latency", "le": "0.1"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1812,12 +1904,20 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "up-targets-increase",
 			Interval: monitoringDuration("2m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:up:count",
+				Expr:   intstr.FromString(`count(up)`),
+				Labels: map[string]string{"slo": "up-targets"},
+			}, {
+				Record: "pyrra_sli:up:sum",
+				Expr:   intstr.FromString(`sum(up)`),
+				Labels: map[string]string{"slo": "up-targets"},
+			}, {
 				Record: "up:count4w",
-				Expr:   intstr.FromString(`sum(count_over_time(up[4w]))`),
+				Expr:   intstr.FromString(`sum(sum_over_time(pyrra_sli:up:count{slo="up-targets"}[4w]))`),
 				Labels: map[string]string{"slo": "up-targets"},
 			}, {
 				Record: "up:sum4w",
-				Expr:   intstr.FromString(`sum(sum_over_time(up[4w]))`),
+				Expr:   intstr.FromString(`sum(sum_over_time(pyrra_sli:up:sum{slo="up-targets"}[4w]))`),
 				Labels: map[string]string{"slo": "up-targets"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1862,12 +1962,20 @@ func TestObjective_IncreaseRules(t *testing.T) {
 			Name:     "up-targets-increase",
 			Interval: monitoringDuration("2m30s"),
 			Rules: []monitoringv1.Rule{{
+				Record: "pyrra_sli:up:count",
+				Expr:   intstr.FromString(`count by (instance, job) (up{instance!~"(127.0.0.1|localhost).*"})`),
+				Labels: map[string]string{"slo": "up-targets"},
+			}, {
+				Record: "pyrra_sli:up:sum",
+				Expr:   intstr.FromString(`sum by (instance, job) (up{instance!~"(127.0.0.1|localhost).*"})`),
+				Labels: map[string]string{"slo": "up-targets"},
+			}, {
 				Record: "up:count4w",
-				Expr:   intstr.FromString(`sum by (instance, job) (count_over_time(up{instance!~"(127.0.0.1|localhost).*"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (instance, job) (sum_over_time(pyrra_sli:up:count{slo="up-targets"}[4w]))`),
 				Labels: map[string]string{"slo": "up-targets"},
 			}, {
 				Record: "up:sum4w",
-				Expr:   intstr.FromString(`sum by (instance, job) (sum_over_time(up{instance!~"(127.0.0.1|localhost).*"}[4w]))`),
+				Expr:   intstr.FromString(`sum by (instance, job) (sum_over_time(pyrra_sli:up:sum{slo="up-targets"}[4w]))`),
 				Labels: map[string]string{"slo": "up-targets"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1912,12 +2020,15 @@ func TestObjective_SplitIncreaseRules(t *testing.T) {
 		short, long, err := o.SplitIncreaseRules(GenerationOptions{})
 		require.NoError(t, err)
 
-		// Short should be empty when not in performance mode
-		require.Empty(t, short.Rules)
+		// Short should contain the SLI rule when not in performance mode
+		require.Len(t, short.Rules, 1)
+		require.Equal(t, "pyrra_sli:http_requests_total", short.Rules[0].Record)
+		require.Equal(t, monitoringDuration("30s"), short.Interval)
 
-		// Long should contain all rules
+		// Long should contain the window rule reading the SLI rule
 		require.NotEmpty(t, long.Rules)
 		require.Equal(t, "http_requests:increase4w", long.Rules[0].Record)
+		require.Contains(t, long.Rules[0].Expr.String(), `pyrra_sli:http_requests_total{slo="monitoring-http-errors"}`)
 	})
 
 	t.Run("latency-performance-over-accuracy", func(t *testing.T) {
