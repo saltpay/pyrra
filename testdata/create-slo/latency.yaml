@@ -39,10 +39,32 @@ slo:
           metric: caddy_http_response_duration_seconds_count{job="caddy",handler="subroute",code!~"5.."}
 rules:
   groups:
+  - interval: 30s
+    name: prometheus-api-query-sli
+    rules:
+    - expr: sum by (code, instance) (caddy_http_response_duration_seconds_count{code!~"5..",handler="subroute",job="caddy"})
+      labels:
+        cost-center: "0o17"
+        handler: subroute
+        job: caddy
+        paging: "no"
+        slo: prometheus-api-query
+        team: platform
+      record: pyrra_sli:caddy_http_response_duration_seconds_count
+    - expr: sum by (code, instance) (caddy_http_response_duration_seconds_bucket{code!~"5..",handler="subroute",job="caddy",le="0.05"})
+      labels:
+        cost-center: "0o17"
+        handler: subroute
+        job: caddy
+        le: "0.05"
+        paging: "no"
+        slo: prometheus-api-query
+        team: platform
+      record: pyrra_sli:caddy_http_response_duration_seconds_bucket
   - interval: 1m30s
     name: prometheus-api-query-increase
     rules:
-    - expr: sum by (code) (increase(caddy_http_response_duration_seconds_count{code!~"5..",handler="subroute",job="caddy"}[2w]))
+    - expr: sum by (code) (increase(pyrra_sli:caddy_http_response_duration_seconds_count{le="",slo="prometheus-api-query"}[2w]))
       labels:
         cost-center: "0o17"
         handler: subroute
@@ -51,7 +73,7 @@ rules:
         slo: prometheus-api-query
         team: platform
       record: caddy_http_response_duration_seconds:increase2w
-    - expr: sum by (code) (increase(caddy_http_response_duration_seconds_bucket{code!~"5..",handler="subroute",job="caddy",le="0.05"}[2w]))
+    - expr: sum by (code) (increase(pyrra_sli:caddy_http_response_duration_seconds_bucket{slo="prometheus-api-query"}[2w]))
       labels:
         cost-center: "0o17"
         handler: subroute

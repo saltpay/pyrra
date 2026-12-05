@@ -349,7 +349,7 @@ func writeRuleFile(logger log.Logger, file, prometheusFolder string, genericRule
 		return writeRuleFileSplit(logger, kubeObjective, objective, file, prometheusFolder, genericRules, operatorRule, opts)
 	}
 
-	increases, err := objective.IncreaseRules(opts)
+	sli, increases, err := objective.SplitIncreaseRules(opts)
 	if err != nil {
 		return fmt.Errorf("failed to get increase rules: %w", err)
 	}
@@ -361,6 +361,12 @@ func writeRuleFile(logger log.Logger, file, prometheusFolder string, genericRule
 
 	rule := monitoringv1.PrometheusRuleSpec{
 		Groups: []monitoringv1.RuleGroup{increases, burnrates},
+	}
+
+	// Without performance mode the short rules are the SLI rules, they run in their own 30s group.
+	if len(sli.Rules) > 0 {
+		sli.Name = objective.Name() + "-sli"
+		rule.Groups = append([]monitoringv1.RuleGroup{sli}, rule.Groups...)
 	}
 
 	if genericRules {
