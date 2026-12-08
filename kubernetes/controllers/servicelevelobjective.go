@@ -121,6 +121,10 @@ func (r *ServiceLevelObjectiveReconciler) reconcilePrometheusRule(ctx context.Co
 
 	newRule, err := makePrometheusRule(kubeObjective, r.GenericRules, r.EnablePrometheus3Migration, r.PyrraExternalURL)
 	if err != nil {
+		kubeObjective.Status.Status = "Failed"
+		if err := r.Status().Update(ctx, &kubeObjective); err != nil {
+			level.Warn(logger).Log("msg", "failed to set Failed status", "err", err)
+		}
 		return ctrl.Result{}, err
 	}
 
@@ -129,6 +133,7 @@ func (r *ServiceLevelObjectiveReconciler) reconcilePrometheusRule(ctx context.Co
 	}
 
 	kubeObjective.Status.Type = "PrometheusRule"
+	kubeObjective.Status.Status = "Ready"
 	if err := r.Status().Update(ctx, &kubeObjective); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -139,6 +144,10 @@ func (r *ServiceLevelObjectiveReconciler) reconcilePrometheusRule(ctx context.Co
 func (r *ServiceLevelObjectiveReconciler) reconcileSplitPrometheusRules(ctx context.Context, logger kitlog.Logger, req ctrl.Request, kubeObjective pyrrav1alpha1.ServiceLevelObjective) (ctrl.Result, error) {
 	shortRule, longRule, err := makeSplitPrometheusRules(kubeObjective, r.GenericRules, r.EnablePrometheus3Migration, r.PyrraExternalURL)
 	if err != nil {
+		kubeObjective.Status.Status = "Failed"
+		if err := r.Status().Update(ctx, &kubeObjective); err != nil {
+			level.Warn(logger).Log("msg", "failed to set Failed status", "err", err)
+		}
 		return ctrl.Result{}, err
 	}
 
@@ -159,6 +168,7 @@ func (r *ServiceLevelObjectiveReconciler) reconcileSplitPrometheusRules(ctx cont
 	)
 
 	kubeObjective.Status.Type = "PrometheusRule"
+	kubeObjective.Status.Status = "Ready"
 	if err := r.Status().Update(ctx, &kubeObjective); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -202,6 +212,10 @@ func (r *ServiceLevelObjectiveReconciler) cleanupStalePrometheusRules(ctx contex
 func (r *ServiceLevelObjectiveReconciler) reconcileMimirRuleGroup(ctx context.Context, logger kitlog.Logger, kubeObjective pyrrav1alpha1.ServiceLevelObjective) (ctrl.Result, error) {
 	newRuleGroup, err := makeMimirRuleGroup(kubeObjective, r.GenericRules, r.MimirWriteAlertingRules, r.EnablePrometheus3Migration, r.PyrraExternalURL)
 	if err != nil {
+		kubeObjective.Status.Status = "Failed"
+		if err := r.Status().Update(ctx, &kubeObjective); err != nil {
+			level.Warn(logger).Log("msg", "failed to set Failed status", "err", err)
+		}
 		return ctrl.Result{}, err
 	}
 
@@ -213,6 +227,7 @@ func (r *ServiceLevelObjectiveReconciler) reconcileMimirRuleGroup(ctx context.Co
 	}
 
 	kubeObjective.Status.Type = "MimirRule"
+	kubeObjective.Status.Status = "Ready"
 	if err := r.Status().Update(ctx, &kubeObjective); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -234,6 +249,10 @@ func (r *ServiceLevelObjectiveReconciler) reconcileConfigMap(
 
 	newConfigMap, err := makeConfigMap(name, kubeObjective, r.GenericRules, r.EnablePrometheus3Migration, r.PyrraExternalURL)
 	if err != nil {
+		kubeObjective.Status.Status = "Failed"
+		if err := r.Status().Update(ctx, &kubeObjective); err != nil {
+			level.Warn(logger).Log("msg", "failed to set Failed status", "err", err)
+		}
 		return ctrl.Result{}, err
 	}
 
@@ -261,6 +280,7 @@ func (r *ServiceLevelObjectiveReconciler) reconcileConfigMap(
 	}
 
 	kubeObjective.Status.Type = "ConfigMap"
+	kubeObjective.Status.Status = "Ready"
 	if err := r.Status().Update(ctx, &kubeObjective); err != nil {
 		return ctrl.Result{}, err
 	}

@@ -56,6 +56,7 @@ type ServiceLevelObjectiveList struct {
 // +kubebuilder:printcolumn:name="Window",type=string,JSONPath=`.spec.window`
 // +kubebuilder:printcolumn:name="Target",type=string,JSONPath=`.spec.target`
 // +kubebuilder:printcolumn:name="Type",type=string,JSONPath=`.status.type`
+// +kubebuilder:printcolumn:name="Status",type=string,JSONPath=`.status.status`
 // +kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp"
 
 // ServiceLevelObjective is the Schema for the ServiceLevelObjectives API.
@@ -244,6 +245,10 @@ type Query struct {
 type ServiceLevelObjectiveStatus struct {
 	// Type is the generated resource type, like PrometheusRule or ConfigMap
 	Type string `json:"type,omitempty"`
+	// Status is Ready when rules have been generated from the ServiceLevelObjective's spec,
+	// or Failed when they can't be. Errors applying the rules are retried and leave it unchanged.
+	// +kubebuilder:validation:Enum=Ready;Failed
+	Status string `json:"status,omitempty"`
 }
 
 func (in *ServiceLevelObjective) ValidateCreate(_ context.Context, obj *ServiceLevelObjective) (admission.Warnings, error) {

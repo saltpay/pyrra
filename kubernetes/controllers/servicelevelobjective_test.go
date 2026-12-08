@@ -1,17 +1,26 @@
 package controllers
 
 import (
+	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
+	kitlog "github.com/go-kit/log"
 	"github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pyrrav1alpha1 "github.com/pyrra-dev/pyrra/kubernetes/api/v1alpha1"
+	"github.com/pyrra-dev/pyrra/mimir"
 	"github.com/pyrra-dev/pyrra/slo"
 )
 
@@ -604,4 +613,72 @@ func Test_makeConfigMap(t *testing.T) {
 func monitoringDuration(d string) *monitoringv1.Duration {
 	md := monitoringv1.Duration(d)
 	return &md
+}
+
+func TestReconcileStatus(t *testing.T) {
+	valid := httpSLO.DeepCopy()
+	valid.TypeMeta = metav1.TypeMeta{}
+	valid.Name = "valid"
+	valid.Namespace = "monitoring"
+
+	// Ratio and latency can't both be set, so no rules can be generated.
+	invalid := valid.DeepCopy()
+	invalid.Name = "invalid"
+	invalid.Spec.ServiceLevelIndicator.Latency = &pyrrav1alpha1.LatencyIndicator{
+		Success: pyrrav1alpha1.Query{Metric: `http_request_duration_seconds_bucket{job="app",le="0.5"}`},
+		Total:   pyrrav1alpha1.Query{Metric: `http_request_duration_seconds_count{job="app"}`},
+	}
+
+	// Mimir accepts every rule group.
+	mimirServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer mimirServer.Close()
+	mimirClient, err := mimir.NewClient(mimir.Config{Address: mimirServer.URL})
+	require.NoError(t, err)
+
+	for mode, setup := range map[string]func(r *ServiceLevelObjectiveReconciler, valid, invalid *pyrrav1alpha1.ServiceLevelObjective){
+		"PrometheusRule": func(*ServiceLevelObjectiveReconciler, *pyrrav1alpha1.ServiceLevelObjective, *pyrrav1alpha1.ServiceLevelObjective) {
+		},
+		"SplitPrometheusRules": func(_ *ServiceLevelObjectiveReconciler, valid, invalid *pyrrav1alpha1.ServiceLevelObjective) {
+			valid.Spec.PerformanceOverAccuracy = true
+			invalid.Spec.PerformanceOverAccuracy = true
+		},
+		"ConfigMap": func(r *ServiceLevelObjectiveReconciler, _, _ *pyrrav1alpha1.ServiceLevelObjective) {
+			r.ConfigMapMode = true
+		},
+		"Mimir": func(r *ServiceLevelObjectiveReconciler, _, _ *pyrrav1alpha1.ServiceLevelObjective) {
+			r.MimirClient = mimirClient
+		},
+	} {
+		t.Run(mode, func(t *testing.T) {
+			valid, invalid := valid.DeepCopy(), invalid.DeepCopy()
+			r := &ServiceLevelObjectiveReconciler{Logger: kitlog.NewNopLogger()}
+			setup(r, valid, invalid)
+
+			scheme := runtime.NewScheme()
+			require.NoError(t, pyrrav1alpha1.AddToScheme(scheme))
+			require.NoError(t, monitoringv1.AddToScheme(scheme))
+			require.NoError(t, corev1.AddToScheme(scheme))
+			r.Client = fake.NewClientBuilder().
+				WithScheme(scheme).
+				WithObjects(valid, invalid).
+				WithStatusSubresource(&pyrrav1alpha1.ServiceLevelObjective{}).
+				Build()
+
+			for name, wantStatus := range map[string]string{"valid": "Ready", "invalid": "Failed"} {
+				key := types.NamespacedName{Namespace: "monitoring", Name: name}
+				_, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: key})
+				if wantStatus == "Failed" {
+					require.Error(t, err)
+				} else {
+					require.NoError(t, err)
+				}
+
+				var got pyrrav1alpha1.ServiceLevelObjective
+				require.NoError(t, r.Get(context.Background(), key, &got))
+				require.Equal(t, wantStatus, got.Status.Status, name)
+			}
+		})
+	}
 }
