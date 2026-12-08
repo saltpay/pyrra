@@ -67,6 +67,8 @@ export interface ServiceLevelObjective {
     "window": string
   }
   "status"?: {
+    "message"?: string
+    "status"?: "Ready" | "Failed"
     "type"?: string
   }
 }
