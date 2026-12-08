@@ -44,7 +44,7 @@ rules:
   - interval: 2m30s
     name: prometheus-api-query-increase
     rules:
-    - expr: histogram_count(sum by (service, method) (increase(connect_server_requests_duration_seconds{code="ok",job="pyrra"}[4w])))
+    - expr: histogram_count(sum by (service, method) (increase(pyrra_sli:connect_server_requests_duration_seconds{slo="prometheus-api-query"}[4w])))
       labels:
         code: ok
         cost-center: "0o17"
@@ -53,8 +53,8 @@ rules:
         slo: prometheus-api-query
         team: platform
       record: connect_server_requests_duration_seconds:increase4w
-    - expr: histogram_fraction(0, 0.2, sum by (service, method) (increase(connect_server_requests_duration_seconds{code="ok",job="pyrra"}[4w])))
-        * histogram_count(sum by (service, method) (increase(connect_server_requests_duration_seconds{code="ok",job="pyrra"}[4w])))
+    - expr: histogram_fraction(0, 0.2, sum by (service, method) (increase(pyrra_sli:connect_server_requests_duration_seconds{slo="prometheus-api-query"}[4w])))
+        * histogram_count(sum by (service, method) (increase(pyrra_sli:connect_server_requests_duration_seconds{slo="prometheus-api-query"}[4w])))
       labels:
         code: ok
         cost-center: "0o17"
@@ -194,3 +194,15 @@ rules:
         short: 6h
         slo: prometheus-api-query
         team: platform
+  - interval: 30s
+    name: prometheus-api-query-sli
+    rules:
+    - expr: sum by (service, method, instance) (connect_server_requests_duration_seconds{code="ok",job="pyrra"})
+      labels:
+        code: ok
+        cost-center: "0o17"
+        job: pyrra
+        paging: "no"
+        slo: prometheus-api-query
+        team: platform
+      record: pyrra_sli:connect_server_requests_duration_seconds

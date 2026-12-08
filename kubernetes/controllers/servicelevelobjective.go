@@ -292,7 +292,7 @@ func makeConfigMap(name string, kubeObjective pyrrav1alpha1.ServiceLevelObjectiv
 		ExternalURL:                externalURL,
 	}
 
-	increases, err := objective.IncreaseRules(opts)
+	sli, increases, err := objective.SplitIncreaseRules(opts)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get increase rules: %w", err)
 	}
@@ -303,6 +303,10 @@ func makeConfigMap(name string, kubeObjective pyrrav1alpha1.ServiceLevelObjectiv
 
 	rule := monitoringv1.PrometheusRuleSpec{
 		Groups: []monitoringv1.RuleGroup{increases, burnrates},
+	}
+	if len(sli.Rules) > 0 {
+		sli.Name = objective.Name() + "-sli"
+		rule.Groups = append(rule.Groups, sli)
 	}
 
 	if genericRules {
@@ -457,7 +461,7 @@ func makePrometheusRule(kubeObjective pyrrav1alpha1.ServiceLevelObjective, gener
 		ExternalURL:                externalURL,
 	}
 
-	increases, err := objective.IncreaseRules(opts)
+	sli, increases, err := objective.SplitIncreaseRules(opts)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get increase rules: %w", err)
 	}
@@ -468,6 +472,10 @@ func makePrometheusRule(kubeObjective pyrrav1alpha1.ServiceLevelObjective, gener
 
 	rule := monitoringv1.PrometheusRuleSpec{
 		Groups: []monitoringv1.RuleGroup{increases, burnrates},
+	}
+	if len(sli.Rules) > 0 {
+		sli.Name = objective.Name() + "-sli"
+		rule.Groups = append(rule.Groups, sli)
 	}
 
 	if genericRules {

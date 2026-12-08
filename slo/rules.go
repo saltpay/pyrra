@@ -676,6 +676,51 @@ func (o Objective) increaseExpr() (parser.Expr, error) { // Returns a new instan
 	return parser.NewParser(parser.Options{}).ParseExpr(`sum by (grouping) (increase(metric{matchers="total"}[1s]))`)
 }
 
+// sliMetric is the metric the window rules read: outside performance mode, the SLI recording rule of metric.
+func (o Objective) sliMetric(metric string) string {
+	if o.PerformanceOverAccuracy {
+		return metric
+	}
+	return "pyrra_sli:" + metric
+}
+
+// sliMatchers are the matchers the window rules read metric with: outside performance mode, they select its SLI recording rule.
+func (o Objective) sliMatchers(sloName, metric string, matchers []*labels.Matcher) []*labels.Matcher {
+	if o.PerformanceOverAccuracy {
+		return matchers
+	}
+	return []*labels.Matcher{
+		labels.MustNewMatcher(labels.MatchEqual, model.MetricNameLabel, o.sliMetric(metric)),
+		labels.MustNewMatcher(labels.MatchEqual, "slo", sloName),
+	}
+}
+
+// sliRule records the current value of metric, summed by grouping and instance, for the window rules to take
+// their increase of. Keeping instance means a series only resets when its process restarts, which increase() handles.
+func (o Objective) sliRule(sloName, metric string, matchers []*labels.Matcher, grouping []string) (monitoringv1.Rule, error) {
+	expr, err := parser.NewParser(parser.Options{}).ParseExpr(`sum by (grouping) (metric{matchers="total"})`)
+	if err != nil {
+		return monitoringv1.Rule{}, err
+	}
+
+	ruleLabels := o.commonRuleLabels(sloName)
+	for _, m := range matchers {
+		if m.Type == labels.MatchEqual && m.Name != model.MetricNameLabel {
+			ruleLabels[m.Name] = m.Value
+		}
+	}
+	if !slices.Contains(grouping, "instance") {
+		grouping = append(slices.Clone(grouping), "instance")
+	}
+	for _, g := range grouping {
+		delete(ruleLabels, g)
+	}
+
+	objectiveReplacer{metric: metric, matchers: matchers, grouping: grouping}.replace(expr)
+
+	return monitoringv1.Rule{Record: o.sliMetric(metric), Expr: intstr.FromString(expr.String()), Labels: ruleLabels}, nil
+}
+
 func (o Objective) increaseSubqueryExpr() (parser.Expr, error) { // Returns a new instance of Expr with this query each time called
 	return parser.NewParser(parser.Options{}).ParseExpr(`sum by (grouping) (sum_over_time(metric{matchers="total"}[1s:2s]))`)
 }
@@ -767,7 +812,11 @@ func (o Objective) splitIncreaseRulesForType(sloName string, opts GenerationOpti
 		return o.increaseRuleLatency(sloName, opts)
 	case LatencyNative:
 		rules, err := o.increaseRuleLatencyNative(sloName)
-		return nil, rules, err
+		if err != nil || o.PerformanceOverAccuracy {
+			return nil, rules, err
+		}
+		sli, err := o.sliRule(sloName, o.Indicator.LatencyNative.Total.Name, o.Indicator.LatencyNative.Total.LabelMatchers, o.Indicator.LatencyNative.Grouping)
+		return []monitoringv1.Rule{sli}, rules, err
 	case BoolGauge:
 		return o.increaseRuleBoolGauge(sloName)
 	}
@@ -849,9 +898,15 @@ func (o Objective) increaseRulesRatio(sloName string) (shortRules, longRules []m
 			Labels: ruleLabels,
 		})
 	} else {
+		sli, err := o.sliRule(sloName, o.Indicator.Ratio.Total.Name, o.Indicator.Ratio.Total.LabelMatchers, grouping)
+		if err != nil {
+			return nil, nil, err
+		}
+		shortRules = append(shortRules, sli)
+
 		objectiveReplacer{
-			metric:   o.Indicator.Ratio.Total.Name,
-			matchers: o.Indicator.Ratio.Total.LabelMatchers,
+			metric:   o.sliMetric(o.Indicator.Ratio.Total.Name),
+			matchers: o.sliMatchers(sloName, o.Indicator.Ratio.Total.Name, o.Indicator.Ratio.Total.LabelMatchers),
 			grouping: grouping,
 			window:   time.Duration(o.Window),
 		}.replace(expr)
@@ -937,9 +992,15 @@ func (o Objective) increaseRulesRatio(sloName string) (shortRules, longRules []m
 				Labels: ruleLabels,
 			})
 		} else {
+			sli, err := o.sliRule(sloName, o.Indicator.Ratio.Errors.Name, o.Indicator.Ratio.Errors.LabelMatchers, grouping)
+			if err != nil {
+				return nil, nil, err
+			}
+			shortRules = append(shortRules, sli)
+
 			objectiveReplacer{
-				metric:   o.Indicator.Ratio.Errors.Name,
-				matchers: o.Indicator.Ratio.Errors.LabelMatchers,
+				metric:   o.sliMetric(o.Indicator.Ratio.Errors.Name),
+				matchers: o.sliMatchers(sloName, o.Indicator.Ratio.Errors.Name, o.Indicator.Ratio.Errors.LabelMatchers),
 				grouping: grouping,
 				window:   time.Duration(o.Window),
 			}.replace(expr)
@@ -1055,8 +1116,8 @@ func (o Objective) increaseRuleLatency(sloName string, opts GenerationOptions) (
 	}
 
 	objectiveReplacer{
-		metric:   o.Indicator.Latency.Total.Name,
-		matchers: applyPrometheus3Migration(o.Indicator.Latency.Total.LabelMatchers, opts),
+		metric:   o.sliMetric(o.Indicator.Latency.Total.Name),
+		matchers: o.sliMatchers(sloName, o.Indicator.Latency.Total.Name, applyPrometheus3Migration(o.Indicator.Latency.Total.LabelMatchers, opts)),
 		grouping: grouping,
 		window:   window,
 	}.replace(expr)
@@ -1074,8 +1135,8 @@ func (o Objective) increaseRuleLatency(sloName string, opts GenerationOptions) (
 	}
 
 	objectiveReplacer{
-		metric:   o.Indicator.Latency.Success.Name,
-		matchers: applyPrometheus3Migration(o.Indicator.Latency.Success.LabelMatchers, opts),
+		metric:   o.sliMetric(o.Indicator.Latency.Success.Name),
+		matchers: o.sliMatchers(sloName, o.Indicator.Latency.Success.Name, applyPrometheus3Migration(o.Indicator.Latency.Success.LabelMatchers, opts)),
 		grouping: grouping,
 		window:   window,
 	}.replace(expr)
@@ -1137,6 +1198,15 @@ func (o Objective) increaseRuleLatency(sloName string, opts GenerationOptions) (
 			Labels: ruleLabelsLe,
 		})
 	} else {
+		totalSli, err := o.sliRule(sloName, o.Indicator.Latency.Total.Name, applyPrometheus3Migration(o.Indicator.Latency.Total.LabelMatchers, opts), grouping)
+		if err != nil {
+			return nil, nil, err
+		}
+		successSli, err := o.sliRule(sloName, o.Indicator.Latency.Success.Name, applyPrometheus3Migration(o.Indicator.Latency.Success.LabelMatchers, opts), grouping)
+		if err != nil {
+			return nil, nil, err
+		}
+		shortRules = append(shortRules, totalSli, successSli)
 		longRules = append(longRules, totalRule, successRule)
 	}
 
@@ -1216,8 +1286,8 @@ func (o Objective) increaseRuleLatencyNative(sloName string) ([]monitoringv1.Rul
 	}
 
 	objectiveReplacer{
-		metric:   o.Indicator.LatencyNative.Total.Name,
-		matchers: slices.Clone(o.Indicator.LatencyNative.Total.LabelMatchers),
+		metric:   o.sliMetric(o.Indicator.LatencyNative.Total.Name),
+		matchers: slices.Clone(o.sliMatchers(sloName, o.Indicator.LatencyNative.Total.Name, o.Indicator.LatencyNative.Total.LabelMatchers)),
 		grouping: slices.Clone(o.Indicator.LatencyNative.Grouping),
 		window:   time.Duration(o.Window),
 	}.replace(expr)
@@ -1235,8 +1305,8 @@ func (o Objective) increaseRuleLatencyNative(sloName string) ([]monitoringv1.Rul
 
 	latencySeconds := time.Duration(o.Indicator.LatencyNative.Latency).Seconds()
 	objectiveReplacer{
-		metric:   o.Indicator.LatencyNative.Total.Name,
-		matchers: slices.Clone(o.Indicator.LatencyNative.Total.LabelMatchers),
+		metric:   o.sliMetric(o.Indicator.LatencyNative.Total.Name),
+		matchers: slices.Clone(o.sliMatchers(sloName, o.Indicator.LatencyNative.Total.Name, o.Indicator.LatencyNative.Total.LabelMatchers)),
 		grouping: slices.Clone(o.Indicator.LatencyNative.Grouping),
 		window:   time.Duration(o.Window),
 		target:   latencySeconds,
@@ -1361,16 +1431,44 @@ func (o Objective) increaseRuleBoolGauge(sloName string) (shortRules, longRules 
 			Labels: ruleLabels,
 		})
 	} else {
+		// SLI rules: the count and sum of the samples of the last 30s, which the window rules add up.
 		objectiveReplacer{
 			metric:   o.Indicator.BoolGauge.Name,
 			matchers: o.Indicator.BoolGauge.LabelMatchers,
 			grouping: grouping,
-			window:   time.Duration(o.Window),
+			window:   30 * time.Second,
 		}.replace(count)
 
 		objectiveReplacer{
 			metric:   o.Indicator.BoolGauge.Name,
 			matchers: o.Indicator.BoolGauge.LabelMatchers,
+			grouping: grouping,
+			window:   30 * time.Second,
+		}.replace(sum)
+
+		countSli := countName(o.Indicator.BoolGauge.Name, model.Duration(30*time.Second))
+		sumSli := sumName(o.Indicator.BoolGauge.Name, model.Duration(30*time.Second))
+		shortRules = append(shortRules,
+			monitoringv1.Rule{Record: o.sliMetric(countSli), Expr: intstr.FromString(count.String()), Labels: ruleLabels},
+			monitoringv1.Rule{Record: o.sliMetric(sumSli), Expr: intstr.FromString(sum.String()), Labels: ruleLabels},
+		)
+
+		if count, err = o.sumExpr(); err != nil {
+			return nil, nil, err
+		}
+		objectiveReplacer{
+			metric:   o.sliMetric(countSli),
+			matchers: o.sliMatchers(sloName, countSli, nil),
+			grouping: grouping,
+			window:   time.Duration(o.Window),
+		}.replace(count)
+
+		if sum, err = o.sumExpr(); err != nil {
+			return nil, nil, err
+		}
+		objectiveReplacer{
+			metric:   o.sliMetric(sumSli),
+			matchers: o.sliMatchers(sloName, sumSli, nil),
 			grouping: grouping,
 			window:   time.Duration(o.Window),
 		}.replace(sum)
