@@ -28,6 +28,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/go-kit/log"
+	"github.com/go-kit/log/level"
 	"github.com/go-logr/logr" //nolint:depguard // Required for logr.LogSink adapter bridging go-kit/log with controller-runtime.
 	"github.com/oklog/run"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
@@ -215,6 +216,7 @@ func cmdKubernetes(
 		router := http.NewServeMux()
 		srv := connect.NewServer()
 		objectivesv1alpha1connect.RegisterObjectiveBackendServiceHandler(srv, &KubernetesObjectiveServer{
+			logger:     log.With(logger, "component", "objective-backend"),
 			client:     mgr.GetClient(),
 			pyrraURL:   pyrraURL,
 			namespaces: cacheOptions.DefaultNamespaces,
@@ -270,6 +272,7 @@ type KubernetesClient interface {
 }
 
 type KubernetesObjectiveServer struct {
+	logger   log.Logger
 	client   KubernetesClient
 	pyrraURL string
 	// namespaces are the namespaces the cache is restricted to.
@@ -341,7 +344,15 @@ func (s *KubernetesObjectiveServer) List(ctx context.Context, req *objectivesv1a
 
 		internal, err := slo.Internal()
 		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+			// Skip invalid objectives instead of failing the whole request,
+			// so a single invalid SLO does not hide every other SLO in the UI.
+			level.Warn(s.logger).Log(
+				"msg", "skipping invalid objective",
+				"namespace", slo.GetNamespace(),
+				"name", slo.GetName(),
+				"err", err,
+			)
+			continue
 		}
 		objectives = append(objectives, objectivesv1alpha1.FromInternal(internal))
 	}
