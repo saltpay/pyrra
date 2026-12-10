@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/model/labels"
@@ -101,13 +102,20 @@ type ServiceLevelObjectiveSpec struct {
 	PartialResponseStrategy string `json:"partial_response_strategy,omitempty"`
 
 	// +optional
-	// +kubebuilder:default:=false
-	PerformanceOverAccuracy bool `json:"performanceOverAccuracy,omitempty"`
+	// +kubebuilder:default:=true
+	// PerformanceOverAccuracy records the SLI every 30s and computes the window from those recordings,
+	// instead of from the raw metric over the whole window. It is enabled unless set to false.
+	PerformanceOverAccuracy *bool `json:"performanceOverAccuracy,omitempty"`
+
+	// +optional
+	// SLIRateWindow is the range of rate() in the SLI recording rules, 5m if unset. It needs at least two
+	// samples of the source metric, so set it to at least twice, ideally four times, its scrape interval.
+	SLIRateWindow string `json:"sliRateWindow,omitempty"`
 
 	// +optional
 	// RuleOutput configures labels on the generated PrometheusRule resources
 	// when performance_over_accuracy is enabled. This allows routing the short
-	// (5m increase + burnrate + alert) rules and long (subquery) rules to
+	// (30s SLI + burnrate + alert) rules and long (window) rules to
 	// different Prometheus/Thanos instances via label selectors.
 	RuleOutput *RuleOutput `json:"ruleOutput,omitempty"`
 }
@@ -116,13 +124,13 @@ type ServiceLevelObjectiveSpec struct {
 type RuleOutput struct {
 	// +optional
 	// ShortRulesLabels are merged into the labels of the PrometheusRule
-	// containing the short (5m increase + burnrate + alert) recording rules.
+	// containing the short (30s SLI + burnrate + alert) recording rules.
 	// This PrometheusRule is named "{slo-name}-short".
 	ShortRulesLabels map[string]string `json:"shortRulesLabels,omitempty"`
 
 	// +optional
 	// LongRulesLabels are merged into the labels of the PrometheusRule
-	// containing the long (full-window subquery) recording rule.
+	// containing the long (window) recording rules.
 	// This PrometheusRule is named "{slo-name}-long".
 	LongRulesLabels map[string]string `json:"longRulesLabels,omitempty"`
 
@@ -306,6 +314,16 @@ func (in *ServiceLevelObjective) validate() (admission.Warnings, error) {
 		return warnings, err
 	}
 
+	if in.Spec.SLIRateWindow != "" {
+		sliRateWindow, err := model.ParseDuration(in.Spec.SLIRateWindow)
+		if err != nil {
+			return warnings, err
+		}
+		if sliRateWindow < model.Duration(time.Minute) {
+			return warnings, fmt.Errorf("sliRateWindow must be at least 1m")
+		}
+	}
+
 	if in.Spec.ServiceLevelIndicator.Ratio == nil &&
 		in.Spec.ServiceLevelIndicator.Latency == nil &&
 		in.Spec.ServiceLevelIndicator.LatencyNative == nil &&
@@ -441,6 +459,14 @@ func (in *ServiceLevelObjective) Internal() (slo.Objective, error) {
 	window, err := model.ParseDuration(in.Spec.Window)
 	if err != nil {
 		return slo.Objective{}, fmt.Errorf("failed to parse objective window: %w", err)
+	}
+
+	var sliRateWindow model.Duration
+	if in.Spec.SLIRateWindow != "" {
+		sliRateWindow, err = model.ParseDuration(in.Spec.SLIRateWindow)
+		if err != nil {
+			return slo.Objective{}, fmt.Errorf("failed to parse objective sliRateWindow: %w", err)
+		}
 	}
 
 	var alerting slo.Alerting
@@ -664,7 +690,8 @@ func (in *ServiceLevelObjective) Internal() (slo.Objective, error) {
 		Description:             in.Spec.Description,
 		Target:                  target / 100,
 		Window:                  window,
-		PerformanceOverAccuracy: in.Spec.PerformanceOverAccuracy,
+		PerformanceOverAccuracy: in.Spec.PerformanceOverAccuracy == nil || *in.Spec.PerformanceOverAccuracy,
+		SLIRateWindow:           sliRateWindow,
 		RuleOutput:              ruleOutput,
 		Config:                  string(config),
 		Alerting:                alerting,

@@ -13,6 +13,8 @@ Each `.yaml` file is one case shared by the UI and Go tests, with three sections
   writes the `slo` object to a temporary file, runs `writeRuleFile` with the CLI
   defaults, validates the output with Prometheus's `rulefmt.Parse`, and compares
   the parsed rules. Whitespace, key order, and quote style are not compared.
+  The defaults include [performance mode](../../docs/performance-mode.md), so
+  the groups are those of the short file followed by those of the long file.
 
 To add a case, copy an existing file, edit `form` and the expected `slo`, and set
 `rules: {}`. Both test suites discover new YAML files automatically. Generate the

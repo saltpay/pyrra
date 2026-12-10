@@ -398,7 +398,7 @@ func writeRuleFileSplit(logger log.Logger, kubeObjective v1alpha1.ServiceLevelOb
 	ext := filepath.Ext(f)
 	base := strings.TrimSuffix(f, ext)
 
-	// Write short rules (5m increase + burnrates + alerts + generic) to {name}-short.yaml
+	// Write short rules (30s SLI recordings + burnrates + alerts + generic) to {name}-short.yaml
 	shortSpec := monitoringv1.PrometheusRuleSpec{
 		Groups: []monitoringv1.RuleGroup{shortGroup, burnrates},
 	}
@@ -423,7 +423,7 @@ func writeRuleFileSplit(logger log.Logger, kubeObjective v1alpha1.ServiceLevelOb
 		return fmt.Errorf("failed to write short rules: %w", err)
 	}
 
-	// Write long rules (subquery for the full window) to {name}-long.yaml
+	// Write long rules (the SLI recordings added up over the window) to {name}-long.yaml
 	longSpec := monitoringv1.PrometheusRuleSpec{
 		Groups: []monitoringv1.RuleGroup{longGroup},
 	}

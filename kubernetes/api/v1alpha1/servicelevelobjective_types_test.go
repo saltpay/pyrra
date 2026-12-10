@@ -49,10 +49,11 @@ spec:
 				"namespace", "monitoring",
 				"pyrra.dev/team", "foo",
 			),
-			Annotations: map[string]string{"pyrra.dev/description": "foo"},
-			Description: "",
-			Target:      0.99,
-			Window:      model.Duration(7 * 24 * time.Hour),
+			Annotations:             map[string]string{"pyrra.dev/description": "foo"},
+			Description:             "",
+			Target:                  0.99,
+			Window:                  model.Duration(7 * 24 * time.Hour),
+			PerformanceOverAccuracy: true,
 			Alerting: slo.Alerting{
 				Burnrates: true,
 				Absent:    true,
@@ -103,9 +104,10 @@ spec:
 				model.MetricNameLabel, "grpc-errors",
 				"namespace", "monitoring",
 			),
-			Description: "",
-			Target:      0.9990000000000001, // TODO fix this? maybe not /100?
-			Window:      model.Duration(7 * 24 * time.Hour),
+			Description:             "",
+			Target:                  0.9990000000000001, // TODO fix this? maybe not /100?
+			Window:                  model.Duration(7 * 24 * time.Hour),
+			PerformanceOverAccuracy: true,
 			Alerting: slo.Alerting{
 				Burnrates: true,
 				Absent:    true,
@@ -160,8 +162,9 @@ spec:
 				model.MetricNameLabel, "http-latency",
 				"namespace", "monitoring",
 			),
-			Target: 0.995,
-			Window: model.Duration(28 * 24 * time.Hour),
+			Target:                  0.995,
+			Window:                  model.Duration(28 * 24 * time.Hour),
+			PerformanceOverAccuracy: true,
 			Alerting: slo.Alerting{
 				Burnrates: true,
 				Absent:    true,
@@ -214,8 +217,9 @@ spec:
 				model.MetricNameLabel, "grpc-latency",
 				"namespace", "monitoring",
 			),
-			Target: 0.995,
-			Window: model.Duration(7 * 24 * time.Hour),
+			Target:                  0.995,
+			Window:                  model.Duration(7 * 24 * time.Hour),
+			PerformanceOverAccuracy: true,
 			Alerting: slo.Alerting{
 				Burnrates: true,
 				Absent:    true,
@@ -270,8 +274,9 @@ spec:
 				model.MetricNameLabel, "http-errorslatency",
 				"namespace", "monitoring",
 			),
-			Target: 0.99,
-			Window: model.Duration(28 * 24 * time.Hour),
+			Target:                  0.99,
+			Window:                  model.Duration(28 * 24 * time.Hour),
+			PerformanceOverAccuracy: true,
 			Alerting: slo.Alerting{
 				Burnrates: true,
 				Absent:    true,
@@ -325,8 +330,9 @@ spec:
 				model.MetricNameLabel, "prometheus-operator-errors",
 				"namespace", "monitoring",
 			),
-			Target: 0.99,
-			Window: model.Duration(14 * 24 * time.Hour),
+			Target:                  0.99,
+			Window:                  model.Duration(14 * 24 * time.Hour),
+			PerformanceOverAccuracy: true,
 			Alerting: slo.Alerting{
 				Burnrates: true,
 				Absent:    true,
@@ -455,6 +461,21 @@ func TestServiceLevelObjective_Validate(t *testing.T) {
 			warn, err = ratio.ValidateCreate(ctx, ratio)
 			require.EqualError(t, err, "ratio total metric must be set")
 			require.Nil(t, warn)
+		})
+
+		t.Run("sliRateWindow", func(t *testing.T) {
+			ratio := ratio()
+			ratio.Spec.SLIRateWindow = "5x"
+			_, err := ratio.ValidateCreate(ctx, ratio)
+			require.EqualError(t, err, `unknown unit "x" in duration "5x"`)
+
+			ratio.Spec.SLIRateWindow = "30s"
+			_, err = ratio.ValidateCreate(ctx, ratio)
+			require.EqualError(t, err, "sliRateWindow must be at least 1m")
+
+			ratio.Spec.SLIRateWindow = "15m"
+			_, err = ratio.ValidateCreate(ctx, ratio)
+			require.NoError(t, err)
 		})
 
 		t.Run("equal", func(t *testing.T) {

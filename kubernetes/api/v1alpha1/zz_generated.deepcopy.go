@@ -303,6 +303,11 @@ func (in *ServiceLevelObjectiveSpec) DeepCopyInto(out *ServiceLevelObjectiveSpec
 	*out = *in
 	in.ServiceLevelIndicator.DeepCopyInto(&out.ServiceLevelIndicator)
 	in.Alerting.DeepCopyInto(&out.Alerting)
+	if in.PerformanceOverAccuracy != nil {
+		in, out := &in.PerformanceOverAccuracy, &out.PerformanceOverAccuracy
+		*out = new(bool)
+		**out = **in
+	}
 	if in.RuleOutput != nil {
 		in, out := &in.RuleOutput, &out.RuleOutput
 		*out = new(RuleOutput)

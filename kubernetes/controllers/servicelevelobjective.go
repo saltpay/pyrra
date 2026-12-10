@@ -128,7 +128,7 @@ func (r *ServiceLevelObjectiveReconciler) setFailedStatus(ctx context.Context, l
 }
 
 func (r *ServiceLevelObjectiveReconciler) reconcilePrometheusRule(ctx context.Context, logger kitlog.Logger, req ctrl.Request, kubeObjective pyrrav1alpha1.ServiceLevelObjective) (ctrl.Result, error) {
-	if kubeObjective.Spec.PerformanceOverAccuracy {
+	if p := kubeObjective.Spec.PerformanceOverAccuracy; p == nil || *p {
 		return r.reconcileSplitPrometheusRules(ctx, logger, req, kubeObjective)
 	}
 
@@ -312,7 +312,7 @@ func makeConfigMap(name string, kubeObjective pyrrav1alpha1.ServiceLevelObjectiv
 		ExternalURL:                externalURL,
 	}
 
-	increases, err := objective.IncreaseRules(opts)
+	short, increases, err := objective.SplitIncreaseRules(opts)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get increase rules: %w", err)
 	}
@@ -323,6 +323,11 @@ func makeConfigMap(name string, kubeObjective pyrrav1alpha1.ServiceLevelObjectiv
 
 	rule := monitoringv1.PrometheusRuleSpec{
 		Groups: []monitoringv1.RuleGroup{increases, burnrates},
+	}
+	// In performance mode the SLI recording rules run in their own 30s group.
+	if len(short.Rules) > 0 {
+		short.Name = objective.Name() + "-short"
+		rule.Groups = append(rule.Groups, short)
 	}
 
 	if genericRules {
@@ -535,7 +540,7 @@ func makeSplitPrometheusRules(kubeObjective pyrrav1alpha1.ServiceLevelObjective,
 		Groups: []monitoringv1.RuleGroup{shortGroup, burnrates},
 	}
 
-	// Long PrometheusRule: only the long increase rules (subquery for full window)
+	// Long PrometheusRule: only the long increase rules (the SLI recordings added up over the window)
 	longSpec := monitoringv1.PrometheusRuleSpec{
 		Groups: []monitoringv1.RuleGroup{longIncreaseGroup},
 	}

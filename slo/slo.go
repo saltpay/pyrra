@@ -25,7 +25,9 @@ type Objective struct {
 	Config      string
 
 	PerformanceOverAccuracy bool
-	RuleOutput              RuleOutput
+	// SLIRateWindow is the range of rate() in the SLI recording rules, 5m if zero.
+	SLIRateWindow model.Duration
+	RuleOutput    RuleOutput
 
 	Alerting  Alerting
 	Indicator Indicator

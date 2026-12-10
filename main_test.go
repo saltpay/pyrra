@@ -531,11 +531,20 @@ func TestRulesFromSLO(t *testing.T) {
 			output := filepath.Join(dir, "rules")
 			require.NoError(t, os.Mkdir(output, 0o700))
 			require.NoError(t, writeRuleFile(log.NewNopLogger(), config, output, false, false, true, ""))
-			rules, err := os.ReadFile(filepath.Join(output, "slo.yaml"))
+			// Performance mode is the default: the rules are split into a short and a long file.
+			var groups struct{ Groups []yaml.Node }
+			for _, name := range []string{"slo-short.yaml", "slo-long.yaml"} {
+				part, err := os.ReadFile(filepath.Join(output, name))
+				require.NoError(t, err)
+				_, errs := rulefmt.Parse(part, false, model.UTF8Validation,
+					parser.NewParser(parser.Options{}), promslog.NewNopLogger())
+				require.Empty(t, errs, "Prometheus must accept the generated rules")
+				var file struct{ Groups []yaml.Node }
+				require.NoError(t, yaml.Unmarshal(part, &file))
+				groups.Groups = append(groups.Groups, file.Groups...)
+			}
+			rules, err := yaml.Marshal(&groups)
 			require.NoError(t, err)
-			_, errs := rulefmt.Parse(rules, false, model.UTF8Validation,
-				parser.NewParser(parser.Options{}), promslog.NewNopLogger())
-			require.Empty(t, errs, "Prometheus must accept the generated rules")
 
 			if *updateCreateSLO {
 				// Preserve the form and SLO sections; only replace the rules golden.
