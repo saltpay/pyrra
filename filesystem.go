@@ -207,6 +207,8 @@ func cmdFilesystem(logger log.Logger, reg *prometheus.Registry, promClient api.C
 					if err != nil {
 						reconcilesErrors.Inc()
 						level.Error(logger).Log("msg", "failed to get objective from file", "file", f, "err", err)
+						// Don't store the zero-value objective returned on error.
+						continue
 					}
 					objectives.Set(objective)
 

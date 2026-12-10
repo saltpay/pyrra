@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-kit/log"
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -84,7 +85,7 @@ func (m *mockClient) List(_ context.Context, list client.ObjectList, _ ...client
 }
 
 func TestObjectiveServer_ListObjectives(t *testing.T) {
-	s := KubernetesObjectiveServer{client: &mockClient{}}
+	s := KubernetesObjectiveServer{logger: log.NewNopLogger(), client: &mockClient{}}
 
 	testcases := []struct {
 		name     string
@@ -130,6 +131,7 @@ func TestObjectiveServer_ListObjectives(t *testing.T) {
 func TestObjectiveServer_ListObjectivesScoped(t *testing.T) {
 	// The server only watches the default namespace.
 	s := KubernetesObjectiveServer{
+		logger:     log.NewNopLogger(),
 		client:     &mockClient{},
 		namespaces: map[string]cache.Config{"default": {}},
 	}
@@ -158,6 +160,56 @@ func TestObjectiveServer_ListObjectivesScoped(t *testing.T) {
 			require.Equal(t, tc.response, response.Objectives)
 		})
 	}
+}
+
+// invalidObjective passes the validating webhook but fails Internal(),
+// because it sets both a ratio and a latency indicator.
+var invalidObjective = pyrrav1alpha1.ServiceLevelObjective{
+	ObjectMeta: metav1.ObjectMeta{
+		Name:      "objective-invalid",
+		Namespace: "default",
+	},
+	Spec: pyrrav1alpha1.ServiceLevelObjectiveSpec{
+		Target: "99",
+		Window: "1w",
+		ServiceLevelIndicator: pyrrav1alpha1.ServiceLevelIndicator{
+			Ratio: &pyrrav1alpha1.RatioIndicator{
+				Errors: pyrrav1alpha1.Query{Metric: `http_requests_total{code=~"5.."}`},
+				Total:  pyrrav1alpha1.Query{Metric: `http_requests_total`},
+			},
+			Latency: &pyrrav1alpha1.LatencyIndicator{
+				Success: pyrrav1alpha1.Query{Metric: `http_request_duration_seconds_bucket{le="0.5"}`},
+				Total:   pyrrav1alpha1.Query{Metric: `http_request_duration_seconds_count`},
+			},
+		},
+	},
+}
+
+type mockClientWithInvalid struct{}
+
+func (m *mockClientWithInvalid) List(_ context.Context, list client.ObjectList, _ ...client.ListOption) error {
+	switch l := list.(type) {
+	case *pyrrav1alpha1.ServiceLevelObjectiveList:
+		l.Items = append(l.Items, o1, invalidObjective, o2)
+	}
+	return nil
+}
+
+func TestObjectiveServer_ListObjectivesSkipsInvalid(t *testing.T) {
+	_, err := invalidObjective.Internal()
+	require.Error(t, err, "test objective must be invalid")
+
+	s := KubernetesObjectiveServer{logger: log.NewNopLogger(), client: &mockClientWithInvalid{}}
+
+	response, err := s.List(context.Background(), &objectivesv1alpha1.ListRequest{})
+	require.NoError(t, err)
+	require.Equal(t, []*objectivesv1alpha1.Objective{i1, i2}, response.Objectives)
+
+	// The invalid objective is also skipped when scoped to its namespace.
+	s.namespaces = map[string]cache.Config{"default": {}}
+	response, err = s.List(context.Background(), &objectivesv1alpha1.ListRequest{Expr: `{namespace="default"}`})
+	require.NoError(t, err)
+	require.Equal(t, []*objectivesv1alpha1.Objective{i1}, response.Objectives)
 }
 
 func TestNamespacesConfig(t *testing.T) {
