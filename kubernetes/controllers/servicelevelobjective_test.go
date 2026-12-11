@@ -25,8 +25,9 @@ import (
 )
 
 var (
-	trueBool = true
-	httpSLO  = pyrrav1alpha1.ServiceLevelObjective{
+	trueBool  = true
+	falseBool = false
+	httpSLO   = pyrrav1alpha1.ServiceLevelObjective{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: pyrrav1alpha1.GroupVersion.Version,
 			Kind:       "ServiceLevelObjective",
@@ -57,6 +58,7 @@ var (
 				},
 			},
 			PartialResponseStrategy: "warn",
+			PerformanceOverAccuracy: &falseBool,
 		},
 	}
 )
@@ -209,7 +211,7 @@ func Test_makePrometheusRule(t *testing.T) {
 
 func Test_makeSplitPrometheusRules(t *testing.T) {
 	perfSLO := httpSLO.DeepCopy()
-	perfSLO.Spec.PerformanceOverAccuracy = true
+	perfSLO.Spec.PerformanceOverAccuracy = &trueBool
 	perfSLO.Spec.RuleOutput = &pyrrav1alpha1.RuleOutput{
 		ShortRulesLabels: map[string]string{"prometheus": "k8s"},
 		LongRulesLabels:  map[string]string{"prometheus": "thanos-k8s"},
@@ -248,8 +250,8 @@ func Test_makeSplitPrometheusRules(t *testing.T) {
 					Interval:                monitoringDuration("30s"),
 					Rules: []monitoringv1.Rule{
 						{
-							Record: "http_requests:increase5m",
-							Expr:   intstr.FromString(`sum by (status) (increase(http_requests_total{job="app"}[5m]))`),
+							Record: "pyrra_sli:http_requests_total",
+							Expr:   intstr.FromString(`sum by (status) (rate(http_requests_total{job="app"}[5m])) * 30`),
 							Labels: map[string]string{
 								"job":  "app",
 								"slo":  "http",
@@ -377,7 +379,7 @@ func Test_makeSplitPrometheusRules(t *testing.T) {
 					Rules: []monitoringv1.Rule{
 						{
 							Record: "http_requests:increase4w",
-							Expr:   intstr.FromString(`sum by (status) (sum_over_time(http_requests:increase5m{job="app"}[4w:5m]))`),
+							Expr:   intstr.FromString(`sum by (status) (sum_over_time(pyrra_sli:http_requests_total{job="app",slo="http"}[4w]))`),
 							Labels: map[string]string{
 								"job":  "app",
 								"slo":  "http",
@@ -396,7 +398,7 @@ func Test_makeSplitPrometheusRules(t *testing.T) {
 
 func Test_makeSplitPrometheusRulesWithoutRuleOutput(t *testing.T) {
 	perfSLO := httpSLO.DeepCopy()
-	perfSLO.Spec.PerformanceOverAccuracy = true
+	perfSLO.Spec.PerformanceOverAccuracy = &trueBool
 	// No RuleOutput set — both should inherit SLO labels
 
 	shortRule, longRule, err := makeSplitPrometheusRules(*perfSLO, false, false, "")
@@ -608,6 +610,13 @@ func Test_makeConfigMap(t *testing.T) {
 			require.Equal(t, tc.want, configMap)
 		})
 	}
+
+	// Performance mode is the default: the SLI recordings get their own 30s group.
+	perf := httpSLO.DeepCopy()
+	perf.Spec.PerformanceOverAccuracy = nil
+	configMap, err := makeConfigMap("http", *perf, false, false, "")
+	require.NoError(t, err)
+	require.Contains(t, configMap.Data["http.rules.yaml"], "- interval: 30s\n  name: http-short\n")
 }
 
 func monitoringDuration(d string) *monitoringv1.Duration {
@@ -641,8 +650,8 @@ func TestReconcileStatus(t *testing.T) {
 		"PrometheusRule": func(*ServiceLevelObjectiveReconciler, *pyrrav1alpha1.ServiceLevelObjective, *pyrrav1alpha1.ServiceLevelObjective) {
 		},
 		"SplitPrometheusRules": func(_ *ServiceLevelObjectiveReconciler, valid, invalid *pyrrav1alpha1.ServiceLevelObjective) {
-			valid.Spec.PerformanceOverAccuracy = true
-			invalid.Spec.PerformanceOverAccuracy = true
+			valid.Spec.PerformanceOverAccuracy = &trueBool
+			invalid.Spec.PerformanceOverAccuracy = &trueBool
 		},
 		"ConfigMap": func(r *ServiceLevelObjectiveReconciler, _, _ *pyrrav1alpha1.ServiceLevelObjective) {
 			r.ConfigMapMode = true

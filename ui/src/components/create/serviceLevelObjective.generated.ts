@@ -63,6 +63,7 @@ export interface ServiceLevelObjective {
       "longRulesLabels"?: Record<string, string>
       "shortRulesLabels"?: Record<string, string>
     }
+    "sliRateWindow"?: string
     "target": string
     "window": string
   }

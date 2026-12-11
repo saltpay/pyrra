@@ -6,6 +6,7 @@ import (
 	"time"
 
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
+	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/util/intstr"
 )
@@ -1398,6 +1399,19 @@ func TestObjective_BurnrateNames(t *testing.T) {
 	}
 }
 
+func TestObjective_SLIRateWindow(t *testing.T) {
+	o := objectiveHTTPRatio()
+	o.PerformanceOverAccuracy = true
+	group, err := o.IncreaseRules(GenerationOptions{})
+	require.NoError(t, err)
+	require.Contains(t, group.Rules[0].Expr.String(), "[5m])) * 30")
+
+	o.SLIRateWindow = model.Duration(15 * time.Minute)
+	group, err = o.IncreaseRules(GenerationOptions{})
+	require.NoError(t, err)
+	require.Contains(t, group.Rules[0].Expr.String(), "[15m])) * 30")
+}
+
 func TestObjective_IncreaseRules(t *testing.T) {
 	testcases := []struct {
 		name  string
@@ -1442,10 +1456,10 @@ func TestObjective_IncreaseRules(t *testing.T) {
 		slo:  objectiveHTTPRatioGroupingLessAccurate(),
 		rules: monitoringv1.RuleGroup{
 			Name:     "monitoring-http-errors-increase",
-			Interval: monitoringDuration("2m30s"),
+			Interval: monitoringDuration("30s"),
 			Rules: []monitoringv1.Rule{{
-				Record: "http_requests:increase5m",
-				Expr:   intstr.FromString(`sum by (code) (increase(http_requests_total{job="thanos-receive-default"}[5m]))`),
+				Record: "pyrra_sli:http_requests_total",
+				Expr:   intstr.FromString(`sum by (code) (rate(http_requests_total{job="thanos-receive-default"}[5m])) * 30`),
 				Labels: map[string]string{"job": "thanos-receive-default", "slo": "monitoring-http-errors"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1454,7 +1468,7 @@ func TestObjective_IncreaseRules(t *testing.T) {
 				Labels: map[string]string{"job": "thanos-receive-default", "slo": "monitoring-http-errors", "severity": "critical"},
 			}, {
 				Record: "http_requests:increase4w",
-				Expr:   intstr.FromString(`sum by (code) (sum_over_time(http_requests:increase5m{job="thanos-receive-default"}[4w:5m]))`),
+				Expr:   intstr.FromString(`sum by (code) (sum_over_time(pyrra_sli:http_requests_total{job="thanos-receive-default",slo="monitoring-http-errors"}[4w]))`),
 				Labels: map[string]string{"job": "thanos-receive-default", "slo": "monitoring-http-errors"},
 			}},
 		},
@@ -1514,10 +1528,10 @@ func TestObjective_IncreaseRules(t *testing.T) {
 		slo:  objectiveGRPCRatioGroupingLessAccuracy(),
 		rules: monitoringv1.RuleGroup{
 			Name:     "monitoring-grpc-errors-increase",
-			Interval: monitoringDuration("2m30s"),
+			Interval: monitoringDuration("30s"),
 			Rules: []monitoringv1.Rule{{
-				Record: "grpc_server_handled:increase5m",
-				Expr:   intstr.FromString(`sum by (grpc_code, handler, job) (increase(grpc_server_handled_total{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api"}[5m]))`),
+				Record: "pyrra_sli:grpc_server_handled_total",
+				Expr:   intstr.FromString(`sum by (grpc_code, handler, job) (rate(grpc_server_handled_total{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api"}[5m])) * 30`),
 				Labels: map[string]string{"grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore", "slo": "monitoring-grpc-errors"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1526,7 +1540,7 @@ func TestObjective_IncreaseRules(t *testing.T) {
 				Labels: map[string]string{"grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore", "slo": "monitoring-grpc-errors", "severity": "critical"},
 			}, {
 				Record: "grpc_server_handled:increase4w",
-				Expr:   intstr.FromString(`sum by (grpc_code, handler, job) (sum_over_time(grpc_server_handled:increase5m{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api"}[4w:5m]))`),
+				Expr:   intstr.FromString(`sum by (grpc_code, handler, job) (sum_over_time(pyrra_sli:grpc_server_handled_total{grpc_method="Write",grpc_service="conprof.WritableProfileStore",job="api",slo="monitoring-grpc-errors"}[4w]))`),
 				Labels: map[string]string{"grpc_method": "Write", "grpc_service": "conprof.WritableProfileStore", "slo": "monitoring-grpc-errors"},
 			}},
 		},
@@ -1629,14 +1643,14 @@ func TestObjective_IncreaseRules(t *testing.T) {
 		slo:  objectiveHTTPLatencyGroupingRegexLessAccuracy(),
 		rules: monitoringv1.RuleGroup{
 			Name:     "monitoring-http-latency-increase",
-			Interval: monitoringDuration("2m30s"),
+			Interval: monitoringDuration("30s"),
 			Rules: []monitoringv1.Rule{{
-				Record: "http_request_duration_seconds:increase5m",
-				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(http_request_duration_seconds_count{code=~"2..",handler=~"/api.*",job="metrics-service-thanos-receive-default"}[5m]))`),
+				Record: "pyrra_sli:http_request_duration_seconds_count",
+				Expr:   intstr.FromString(`sum by (code, handler, job) (rate(http_request_duration_seconds_count{code=~"2..",handler=~"/api.*",job="metrics-service-thanos-receive-default"}[5m])) * 30`),
 				Labels: map[string]string{"slo": "monitoring-http-latency"},
 			}, {
-				Record: "http_request_duration_seconds:increase5m",
-				Expr:   intstr.FromString(`sum by (code, handler, job) (increase(http_request_duration_seconds_bucket{code=~"2..",handler=~"/api.*",job="metrics-service-thanos-receive-default",le="1"}[5m]))`),
+				Record: "pyrra_sli:http_request_duration_seconds_bucket",
+				Expr:   intstr.FromString(`sum by (code, handler, job) (rate(http_request_duration_seconds_bucket{code=~"2..",handler=~"/api.*",job="metrics-service-thanos-receive-default",le="1"}[5m])) * 30`),
 				Labels: map[string]string{"slo": "monitoring-http-latency", "le": "1"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1650,11 +1664,11 @@ func TestObjective_IncreaseRules(t *testing.T) {
 				Labels: map[string]string{"slo": "monitoring-http-latency", "le": "1", "severity": "critical"},
 			}, {
 				Record: "http_request_duration_seconds:increase4w",
-				Expr:   intstr.FromString(`sum by (code, handler, job) (sum_over_time(http_request_duration_seconds:increase5m{code=~"2..",handler=~"/api.*",job="metrics-service-thanos-receive-default",le=""}[4w:5m]))`),
+				Expr:   intstr.FromString(`sum by (code, handler, job) (sum_over_time(pyrra_sli:http_request_duration_seconds_count{job="metrics-service-thanos-receive-default",slo="monitoring-http-latency"}[4w]))`),
 				Labels: map[string]string{"slo": "monitoring-http-latency"},
 			}, {
 				Record: "http_request_duration_seconds:increase4w",
-				Expr:   intstr.FromString(`sum by (code, handler, job) (sum_over_time(http_request_duration_seconds:increase5m{code=~"2..",handler=~"/api.*",job="metrics-service-thanos-receive-default",le="1"}[4w:5m]))`),
+				Expr:   intstr.FromString(`sum by (code, handler, job) (sum_over_time(pyrra_sli:http_request_duration_seconds_bucket{job="metrics-service-thanos-receive-default",le="1",slo="monitoring-http-latency"}[4w]))`),
 				Labels: map[string]string{"slo": "monitoring-http-latency", "le": "1"},
 			}},
 		},
@@ -1831,14 +1845,14 @@ func TestObjective_IncreaseRules(t *testing.T) {
 		slo:  objectiveUpTargetsLessAccuracy(),
 		rules: monitoringv1.RuleGroup{
 			Name:     "up-targets-increase",
-			Interval: monitoringDuration("2m30s"),
+			Interval: monitoringDuration("30s"),
 			Rules: []monitoringv1.Rule{{
-				Record: "up:count5m",
-				Expr:   intstr.FromString(`sum(count_over_time(up[5m]))`),
+				Record: "pyrra_sli:up:count30s",
+				Expr:   intstr.FromString(`sum(count_over_time(up[30s] offset 30s))`),
 				Labels: map[string]string{"slo": "up-targets"},
 			}, {
-				Record: "up:sum5m",
-				Expr:   intstr.FromString(`sum(sum_over_time(up[5m]))`),
+				Record: "pyrra_sli:up:sum30s",
+				Expr:   intstr.FromString(`sum(sum_over_time(up[30s] offset 30s))`),
 				Labels: map[string]string{"slo": "up-targets"},
 			}, {
 				Alert:  "SLOMetricAbsent",
@@ -1847,11 +1861,11 @@ func TestObjective_IncreaseRules(t *testing.T) {
 				Labels: map[string]string{"severity": "critical", "slo": "up-targets"},
 			}, {
 				Record: "up:count4w",
-				Expr:   intstr.FromString(`sum(sum_over_time(up:count5m[4w:5m]))`),
+				Expr:   intstr.FromString(`sum(sum_over_time(pyrra_sli:up:count30s{slo="up-targets"}[4w]))`),
 				Labels: map[string]string{"slo": "up-targets"},
 			}, {
 				Record: "up:sum4w",
-				Expr:   intstr.FromString(`sum(sum_over_time(up:sum5m[4w:5m]))`),
+				Expr:   intstr.FromString(`sum(sum_over_time(pyrra_sli:up:sum30s{slo="up-targets"}[4w]))`),
 				Labels: map[string]string{"slo": "up-targets"},
 			}},
 		},
@@ -1895,13 +1909,13 @@ func TestObjective_SplitIncreaseRules(t *testing.T) {
 		short, long, err := o.SplitIncreaseRules(GenerationOptions{})
 		require.NoError(t, err)
 
-		// Short group should contain increase5m + absent alert
+		// Short group should contain the SLI recording + absent alert
 		require.Len(t, short.Rules, 2)
-		require.Equal(t, "http_requests:increase5m", short.Rules[0].Record)
+		require.Equal(t, "pyrra_sli:http_requests_total", short.Rules[0].Record)
 		require.Equal(t, "SLOMetricAbsent", short.Rules[1].Alert)
 		require.Equal(t, monitoringDuration("30s"), short.Interval)
 
-		// Long group should contain increase4w subquery
+		// Long group should add up the SLI recordings over the window
 		require.Len(t, long.Rules, 1)
 		require.Equal(t, "http_requests:increase4w", long.Rules[0].Record)
 		require.Contains(t, long.Rules[0].Expr.String(), "sum_over_time")
@@ -1925,10 +1939,10 @@ func TestObjective_SplitIncreaseRules(t *testing.T) {
 		short, long, err := o.SplitIncreaseRules(GenerationOptions{})
 		require.NoError(t, err)
 
-		// Short: total increase5m + success increase5m + 2 absent alerts
+		// Short: total SLI + success SLI + 2 absent alerts
 		require.Len(t, short.Rules, 4)
-		require.Equal(t, "http_request_duration_seconds:increase5m", short.Rules[0].Record)
-		require.Equal(t, "http_request_duration_seconds:increase5m", short.Rules[1].Record)
+		require.Equal(t, "pyrra_sli:http_request_duration_seconds_count", short.Rules[0].Record)
+		require.Equal(t, "pyrra_sli:http_request_duration_seconds_bucket", short.Rules[1].Record)
 		require.Equal(t, "SLOMetricAbsent", short.Rules[2].Alert)
 		require.Equal(t, "SLOMetricAbsent", short.Rules[3].Alert)
 
@@ -1944,13 +1958,13 @@ func TestObjective_SplitIncreaseRules(t *testing.T) {
 		short, long, err := o.SplitIncreaseRules(GenerationOptions{})
 		require.NoError(t, err)
 
-		// Short: total increase5m + absent alert
+		// Short: total SLI + absent alert
 		// (errors == total metric name for this objective)
 		require.Len(t, short.Rules, 2)
-		require.Equal(t, "grpc_server_handled:increase5m", short.Rules[0].Record)
+		require.Equal(t, "pyrra_sli:grpc_server_handled_total", short.Rules[0].Record)
 		require.Equal(t, "SLOMetricAbsent", short.Rules[1].Alert)
 
-		// Long: total increase4w subquery
+		// Long: total over the window
 		require.Len(t, long.Rules, 1)
 		require.Equal(t, "grpc_server_handled:increase4w", long.Rules[0].Record)
 	})
@@ -1960,14 +1974,14 @@ func TestObjective_SplitIncreaseRules(t *testing.T) {
 		short, long, err := o.SplitIncreaseRules(GenerationOptions{})
 		require.NoError(t, err)
 
-		// Short: count5m + sum5m + absent alert
+		// Short: count30s + sum30s + absent alert
 		require.Len(t, short.Rules, 3)
-		require.Equal(t, "up:count5m", short.Rules[0].Record)
-		require.Equal(t, "up:sum5m", short.Rules[1].Record)
+		require.Equal(t, "pyrra_sli:up:count30s", short.Rules[0].Record)
+		require.Equal(t, "pyrra_sli:up:sum30s", short.Rules[1].Record)
 		require.Equal(t, "SLOMetricAbsent", short.Rules[2].Alert)
 		require.Equal(t, monitoringDuration("30s"), short.Interval)
 
-		// Long: count4w + sum4w subqueries
+		// Long: count4w + sum4w over the SLI recordings
 		require.Len(t, long.Rules, 2)
 		require.Equal(t, "up:count4w", long.Rules[0].Record)
 		require.Equal(t, "up:sum4w", long.Rules[1].Record)
@@ -1975,17 +1989,19 @@ func TestObjective_SplitIncreaseRules(t *testing.T) {
 		require.Contains(t, long.Rules[1].Expr.String(), "sum_over_time")
 	})
 
-	t.Run("latencynative-performance-over-accuracy-falls-back-to-long", func(t *testing.T) {
+	t.Run("latencynative-performance-over-accuracy", func(t *testing.T) {
 		o := objectiveHTTPNativeLatency()
 		o.PerformanceOverAccuracy = true
 		short, long, err := o.SplitIncreaseRules(GenerationOptions{})
 		require.NoError(t, err)
 
-		// LatencyNative does not support splitting — short should be empty
-		require.Empty(t, short.Rules)
+		// Short: the SLI recording of the native histogram
+		require.Len(t, short.Rules, 1)
+		require.Equal(t, "pyrra_sli:http_request_duration_seconds", short.Rules[0].Record)
 
-		// All rules should be in long
+		// Long: the window rules, reading the SLI recording
 		require.NotEmpty(t, long.Rules)
+		require.Contains(t, long.Rules[0].Expr.String(), "pyrra_sli:http_request_duration_seconds")
 		require.Equal(t, "http_request_duration_seconds:increase4w", long.Rules[0].Record)
 	})
 
